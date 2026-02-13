@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  # CÍVIX Frontend
+  civix-app:
+    build:
+      context: .
+      args:
+        - VITE_SUPABASE_URL=http://localhost:8000
+        - VITE_SUPABASE_ANON_KEY=${ANON_KEY}
+    ports:
+      - "3000:80"
+    restart: always
+    depends_on:
+      - supabase-kong
+
+  # Database Engine
+  supabase-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./volumes/db/data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # API Gateway (Kong)
+  supabase-kong:
+    image: kong:2.8.1-alpine
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /var/lib/kong/kong.yml
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./supabase/kong.yml:/var/lib/kong/kong.yml
+
+  # Auth Service (GoTrue)
+  supabase-auth:
+    image: supabase/gotrue:v2.132.3
+    depends_on:
+      supabase-db:
+        condition: service_healthy
+    environment:
+      GOTRUE_DB_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@supabase-db:5432/postgres
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+
+  # REST API (PostgREST)
+  supabase-rest:
+    image: postgrest/postgrest:v12.0.1
+    depends_on:
+      supabase-db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://postgres:${POSTGRES_PASSWORD}@supabase-db:5432/postgres
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+
+networks:
+  default:
+    name: civix-network

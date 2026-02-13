@@ -1,0 +1,7 @@
+{
+  "name": "CÍVIX Presta_Contas",
+  "description": "Gestão de parcerias MROSC (Lei 13.019/2014) com conformidade AUDESP Fase V para municípios e OSCs.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
